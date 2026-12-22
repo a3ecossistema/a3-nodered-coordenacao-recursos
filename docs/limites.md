@@ -10,7 +10,8 @@
 ## Não verificado
 
 - Uso com dados reais de recursos, preços ou janelas. Todo o conjunto é fictício.
-- Publicação na biblioteca pública de fluxos do Node-RED até o momento deste commit. O link entra no README quando a plataforma confirmar.
+- Publicação na biblioteca pública de fluxos do Node-RED: confirmada pela plataforma em 21/12/2026, no endereço https://flows.nodered.org/flow/dd772922b5fc9159f420d96ddc4bb8b8. A página abre sem login e o conteúdo publicado confere com o JSON do repositório.
+- Indexação pelo Google: não verificada como presente; busca no mesmo dia não retornou a página.
 - Comportamento em versões anteriores do Node-RED.
 
 ## Dados

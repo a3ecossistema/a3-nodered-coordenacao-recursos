@@ -58,7 +58,13 @@ Valor total alocado: R$ 2520.00
 - A saída registrada no console do Node-RED é exatamente a mostrada acima.
 - O JSON do fluxo é válido e usa somente nós centrais.
 
+## Publicado na biblioteca pública do Node-RED
+
+Fluxo publicado e confirmado pela plataforma: https://flows.nodered.org/flow/dd772922b5fc9159f420d96ddc4bb8b8
+
+A página abre sem login e mostra o JSON completo do fluxo, os tipos de nó usados e o proprietário `a3ecossistema`.
+
 ## Próximo passo
 
-1. Publicar o fluxo na biblioteca pública do Node-RED, com o mesmo texto e o mesmo JSON. (O link é informado no README quando a publicação estiver confirmada pela plataforma.)
-2. Se o exemplo for útil a alguém, aceitar contribuições pelo repositório antes de propor qualquer coisa ao projeto Node-RED. Nada foi proposto ao projeto.
+1. Se o exemplo for útil a alguém, aceitar contribuições pelo repositório antes de propor qualquer coisa ao projeto Node-RED. Nada foi proposto ao projeto.
+2. Revisar o fluxo com uma segunda pessoa da A3 antes de citá-lo em qualquer material comercial.
