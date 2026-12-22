@@ -1,0 +1,139 @@
+[
+  {
+    "id": "a3f0000000000001",
+    "type": "tab",
+    "label": "A3 coordenação de recursos",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "a3f0000000000010",
+    "type": "comment",
+    "z": "a3f0000000000001",
+    "name": "Coordenação de recursos industriais (dados simulados)",
+    "info": "Fluxo demonstrativo: monta ofertas e necessidades fictícias, avalia compatibilidade (janela, requisitos, preço) e calcula o resultado econômico. Usa apenas nós centrais do Node-RED.",
+    "x": 250,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "a3f0000000000011",
+    "type": "inject",
+    "z": "a3f0000000000001",
+    "name": "Simular ciclo",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": 0.2,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 160,
+    "y": 140,
+    "wires": [
+      [
+        "a3f0000000000012"
+      ]
+    ]
+  },
+  {
+    "id": "a3f0000000000012",
+    "type": "function",
+    "z": "a3f0000000000001",
+    "name": "1. Montar recursos",
+    "func": "// Monta ofertas e necessidades de recursos industriais simulados.\n// Sem aleatoriedade: rodar de novo produz exatamente o mesmo resultado.\nconst recursos = [\n  { id: \"OF-01\", tipo: \"oferta\", recurso: \"prensa hidráulica 200 t\", horasDisponiveis: 16,\n    janela: [\"08:00\", \"16:00\"], precoHoraBRL: 180,\n    requisitos: [\"operador certificado\", \"energia trifásica\"] },\n  { id: \"OF-02\", tipo: \"oferta\", recurso: \"caminhão guincho 12 t\", horasDisponiveis: 8,\n    janela: [\"07:00\", \"15:00\"], precoHoraBRL: 220,\n    requisitos: [\"motorista categoria C\"] },\n  { id: \"OF-03\", tipo: \"oferta\", recurso: \"soldador certificado\", horasDisponiveis: 6,\n    janela: [\"13:00\", \"19:00\"], precoHoraBRL: 95,\n    requisitos: [\"EPI\", \"certificação NR-18\"] },\n  { id: \"NE-01\", tipo: \"necessidade\", recurso: \"estampagem de 400 peças\", horasNecessarias: 10,\n    janela: [\"09:00\", \"17:00\"], limiteHoraBRL: 200,\n    requisitos: [\"operador certificado\"] },\n  { id: \"NE-02\", tipo: \"necessidade\", recurso: \"remoção de equipamento\", horasNecessarias: 4,\n    janela: [\"08:00\", \"12:00\"], limiteHoraBRL: 250,\n    requisitos: [\"motorista categoria C\"] },\n  { id: \"NE-03\", tipo: \"necessidade\", recurso: \"solda de manutenção\", horasNecessarias: 5,\n    janela: [\"14:00\", \"18:00\"], limiteHoraBRL: 120,\n    requisitos: [\"EPI\"] }\n];\nmsg.recursos = recursos;\nmsg.payload = {\n  etapa: \"1 de 3: recursos montados\",\n  ofertas: recursos.filter(function (r) { return r.tipo === \"oferta\"; }).length,\n  necessidades: recursos.filter(function (r) { return r.tipo === \"necessidade\"; }).length,\n  origem: \"dados fictícios, definidos no próprio fluxo\"\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 140,
+    "wires": [
+      [
+        "a3f0000000000013"
+      ]
+    ]
+  },
+  {
+    "id": "a3f0000000000013",
+    "type": "function",
+    "z": "a3f0000000000001",
+    "name": "2. Avaliar compatibilidade",
+    "func": "// Avalia compatibilidade entre ofertas e necessidades e calcula o resultado econômico.\nconst paraMinutos = function (h) {\n  const p = h.split(\":\");\n  return parseInt(p[0], 10) * 60 + parseInt(p[1], 10);\n};\nconst sobreposicao = function (a, b) {\n  const ini = Math.max(paraMinutos(a[0]), paraMinutos(b[0]));\n  const fim = Math.min(paraMinutos(a[1]), paraMinutos(b[1]));\n  return Math.max(0, fim - ini) / 60;\n};\nconst contem = function (disponiveis, exigidos) {\n  return exigidos.every(function (r) { return disponiveis.indexOf(r) >= 0; });\n};\n\nconst recursos = msg.recursos || [];\nconst ofertas = recursos.filter(function (r) { return r.tipo === \"oferta\"; });\nconst necessidades = recursos.filter(function (r) { return r.tipo === \"necessidade\"; });\nconst restante = {};\nofertas.forEach(function (o) { restante[o.id] = o.horasDisponiveis; });\n\nconst alocacoes = [];\nconst naoAtendidas = [];\n\nnecessidades.forEach(function (n) {\n  const candidatas = ofertas.map(function (o) {\n    const horasJanela = sobreposicao(o.janela, n.janela);\n    const horasPossiveis = Math.min(horasJanela, restante[o.id], n.horasNecessarias);\n    return {\n      oferta: o,\n      horasPossiveis: horasPossiveis,\n      atendeRequisitos: contem(o.requisitos, n.requisitos),\n      precoOk: o.precoHoraBRL <= n.limiteHoraBRL\n    };\n  }).filter(function (c) {\n    return c.atendeRequisitos && c.precoOk && c.horasPossiveis > 0;\n  }).sort(function (a, b) { return a.oferta.precoHoraBRL - b.oferta.precoHoraBRL; });\n\n  if (candidatas.length === 0) {\n    const temPreco = ofertas.some(function (o) { return o.precoHoraBRL <= n.limiteHoraBRL; });\n    naoAtendidas.push({\n      necessidade: n.id,\n      recurso: n.recurso,\n      horasNecessarias: n.horasNecessarias,\n      motivo: temPreco ? \"sem janela, requisito ou disponibilidade compatível\" : \"nenhuma oferta dentro do limite de preço\"\n    });\n    return;\n  }\n\n  const escolhida = candidatas[0];\n  const horas = Math.round(escolhida.horasPossiveis * 100) / 100;\n  restante[escolhida.oferta.id] = Math.round((restante[escolhida.oferta.id] - horas) * 100) / 100;\n  alocacoes.push({\n    necessidade: n.id,\n    oferta: escolhida.oferta.id,\n    recurso: escolhida.oferta.recurso,\n    horas: horas,\n    horasNecessarias: n.horasNecessarias,\n    atendimento: horas >= n.horasNecessarias ? \"total\" : \"parcial\",\n    valorBRL: Math.round(horas * escolhida.oferta.precoHoraBRL * 100) / 100,\n    precoHoraBRL: escolhida.oferta.precoHoraBRL,\n    limiteHoraBRL: n.limiteHoraBRL,\n    janela: escolhida.oferta.janela,\n    requisitosAtendidos: n.requisitos\n  });\n});\n\nconst horasAlocadas = alocacoes.reduce(function (s, a) { return s + a.horas; }, 0);\nconst valorTotal = alocacoes.reduce(function (s, a) { return s + a.valorBRL; }, 0);\nconst horasPedidas = necessidades.reduce(function (s, n) { return s + n.horasNecessarias; }, 0);\n\nmsg.payload = {\n  etapa: \"2 de 3: compatibilidade avaliada\",\n  alocacoes: alocacoes,\n  naoAtendidas: naoAtendidas,\n  totais: {\n    necessidades: necessidades.length,\n    comAlocacao: alocacoes.length,\n    atendidasPorInteiro: alocacoes.filter(function (a) { return a.atendimento === \"total\"; }).length,\n    horasPedidas: horasPedidas,\n    horasAlocadas: Math.round(horasAlocadas * 100) / 100,\n    coberturaPct: Math.round((100 * horasAlocadas / horasPedidas) * 10) / 10,\n    valorTotalBRL: Math.round(valorTotal * 100) / 100\n  },\n  observacao: \"Dados fictícios. Nenhum valor representa preço, contrato ou operação real.\"\n};\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 580,
+    "y": 140,
+    "wires": [
+      [
+        "a3f0000000000014",
+        "a3f0000000000015"
+      ]
+    ]
+  },
+  {
+    "id": "a3f0000000000014",
+    "type": "debug",
+    "z": "a3f0000000000001",
+    "name": "resultado (objeto)",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 850,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "a3f0000000000015",
+    "type": "function",
+    "z": "a3f0000000000001",
+    "name": "3. Formatar texto",
+    "func": "// Formata o resultado em texto legível.\nconst p = msg.payload || {};\nconst t = p.totais || {};\nconst linhas = [];\nlinhas.push(\"RESULTADO DA COORDENAÇÃO (dados fictícios)\");\nlinhas.push(\"Necessidades: \" + t.necessidades + \" | com alocação: \" + t.comAlocacao + \" | atendidas por inteiro: \" + t.atendidasPorInteiro);\nlinhas.push(\"Horas pedidas: \" + t.horasPedidas + \" | alocadas: \" + t.horasAlocadas + \" (\" + t.coberturaPct + \"%)\");\nlinhas.push(\"Valor total alocado: R$ \" + t.valorTotalBRL.toFixed(2));\n(p.alocacoes || []).forEach(function (a) {\n  const marca = a.atendimento === \"total\" ? \"\" : \" [parcial: \" + a.horas + \" de \" + a.horasNecessarias + \" h]\";\n  linhas.push(\"- \" + a.necessidade + \" <- \" + a.oferta + \" (\" + a.recurso + \"): \" + a.horas + \" h a R$ \" + a.precoHoraBRL + \"/h = R$ \" + a.valorBRL.toFixed(2) + marca);\n});\n(p.naoAtendidas || []).forEach(function (n) {\n  linhas.push(\"- \" + n.necessidade + \" (\" + n.recurso + \"): não atendida, \" + n.motivo);\n});\nmsg.payload = linhas.join(\"\\n\");\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 850,
+    "y": 180,
+    "wires": [
+      [
+        "a3f0000000000016"
+      ]
+    ]
+  },
+  {
+    "id": "a3f0000000000016",
+    "type": "debug",
+    "z": "a3f0000000000001",
+    "name": "resultado (texto)",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 1060,
+    "y": 180,
+    "wires": []
+  }
+]
